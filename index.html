@@ -108,9 +108,7 @@
       if (!track || !track.getCapabilities) return;
       var cap = {};
       try { cap = track.getCapabilities(); } catch(_){ return; }
-      // 連続オートフォーカス（対応端末のみ）
-      try { track.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); } catch(_){}
-      // ズーム対応なら初期ズーム＋スライダー
+      // ズーム対応なら初期ズーム＋スライダー（iOSは未対応＝何もしない。focusはブラウザ任せ＝画角を動かさない）
       if (cap.zoom && cap.zoom.max > cap.zoom.min) {
         var slider = document.getElementById('zoom');
         slider.min = cap.zoom.min;
