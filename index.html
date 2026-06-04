@@ -37,6 +37,10 @@
       <video id="video" playsinline muted autoplay></video>
       <div class="frame"></div>
     </div>
+    <div id="zoomBox" class="hide" style="padding:12px 16px;">
+      <div style="font-size:13px;color:#bbb;margin-bottom:6px;">🔍 ズーム（近づけなくてもOK）</div>
+      <input id="zoom" type="range" style="width:100%;" min="1" max="5" step="0.1" value="1">
+    </div>
 
     <div id="resultBox" class="hide">
       <div class="result" id="resultText"></div>
@@ -55,7 +59,7 @@
     function hide(id){ document.getElementById(id).classList.add('hide'); }
 
     function startScan(){
-      hide('startBox'); hide('resultBox'); show('videoBox'); setStatus('カメラ起動中…');
+      hide('startBox'); hide('resultBox'); hide('zoomBox'); show('videoBox'); setStatus('カメラ起動中…');
       try {
         // EAN/UPC/CODE128 など主要バーコードに絞ってヒント設定（精度・速度向上）
         var hints = new Map();
@@ -72,7 +76,7 @@
           function(result, err){
             if (result) onScan(result.getText());
           }
-        ).then(function(){ setStatus('バーコードを枠に合わせてください'); })
+        ).then(function(){ setStatus('バーコードを枠に合わせてください'); setupCameraControls(); })
          .catch(function(e){
             setStatus('カメラを起動できませんでした：' + e);
             hide('videoBox'); show('startBox');
@@ -89,10 +93,37 @@
       lastJan = jan;
       if (navigator.vibrate) navigator.vibrate(120);
       stopCam();
-      hide('videoBox');
+      hide('videoBox'); hide('zoomBox');
       document.getElementById('resultText').textContent = jan;
       show('resultBox');
       setStatus('');
+    }
+
+    // カメラ起動後：連続オートフォーカス＋ズーム自動設定＆スライダー
+    function setupCameraControls(){
+      var video = document.getElementById('video');
+      var stream = video && video.srcObject;
+      if (!stream) return;
+      var track = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      if (!track || !track.getCapabilities) return;
+      var cap = {};
+      try { cap = track.getCapabilities(); } catch(_){ return; }
+      // 連続オートフォーカス（対応端末のみ）
+      try { track.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); } catch(_){}
+      // ズーム対応なら初期ズーム＋スライダー
+      if (cap.zoom && cap.zoom.max > cap.zoom.min) {
+        var slider = document.getElementById('zoom');
+        slider.min = cap.zoom.min;
+        slider.max = cap.zoom.max;
+        slider.step = cap.zoom.step || 0.1;
+        var initial = Math.min(cap.zoom.max, Math.max(cap.zoom.min, 2));
+        slider.value = initial;
+        track.applyConstraints({ advanced:[{ zoom: initial }] }).catch(function(){});
+        slider.oninput = function(){
+          track.applyConstraints({ advanced:[{ zoom: parseFloat(slider.value) }] }).catch(function(){});
+        };
+        show('zoomBox');
+      }
     }
 
     function stopCam(){ if (reader) { try { reader.reset(); } catch(_){} reader = null; } }
